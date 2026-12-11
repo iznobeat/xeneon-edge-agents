@@ -133,6 +133,8 @@ ShellRoot {
             property string dashboard: "agents"
             // constellation, spotify, pintomind or auto
             property string screensaver: "constellation"
+            // lyrics, spectrum, wave or halo
+            property string spotifyVisual: "lyrics"
             property string readyColorRole: "muted"
             property string successColorRole: "green"
             property string workingColorRole: "blue"

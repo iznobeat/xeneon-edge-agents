@@ -132,7 +132,7 @@ fn cava_config() -> String {
     format!(
         "[general]\nbars = {SPECTRUM_BARS}\nframerate = 30\nautosens = 1\n\
          [input]\nmethod = pipewire\nsource = auto\n\
-         [output]\nmethod = raw\nchannels = stereo\nraw_target = /dev/stdout\n\
+         [output]\nmethod = raw\nchannels = mono\nmono_option = average\nraw_target = /dev/stdout\n\
          data_format = ascii\nascii_max_range = 100\nbar_delimiter = 59\nframe_delimiter = 10\n\
          [smoothing]\nnoise_reduction = 70\n"
     )
@@ -169,10 +169,11 @@ mod tests {
     }
 
     #[test]
-    fn config_asks_for_raw_stereo_ascii() {
+    fn config_asks_for_raw_mono_ascii() {
         let config = cava_config();
         assert!(config.contains("bars = 112"));
         assert!(config.contains("method = raw"));
+        assert!(config.contains("channels = mono"));
         assert!(config.contains("ascii_max_range = 100"));
     }
 }

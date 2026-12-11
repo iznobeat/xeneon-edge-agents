@@ -1263,12 +1263,19 @@ Item {
         visible: root.currentDashboard === "spotify"
         spotify: root.store.spotify
         lyrics: root.store.lyrics
+        spectrum: root.store.spectrum
+        visualMode: String(root.preferences.spotifyVisual || "lyrics")
         theme: root.theme
         reducedMotion: root.effectiveReducedMotion
         canOpenSpotify: root.desktopAppConfigured("spotify")
         enabled: root.controlCenterInteractive
             && !root.store.freshSnapshotRequired
         onInteracted: root.activity.noteUserActivity()
+        onVisualModeRequested: function(mode) {
+            root.preferences.spotifyVisual = mode
+            if (typeof root.preferences.sync === "function")
+                root.preferences.sync()
+        }
         onPlayPauseRequested: root.bridge.spotifyPlayPause()
         onNextRequested: root.bridge.spotifyNext()
         onPreviousRequested: root.bridge.spotifyPrevious()
@@ -1426,9 +1433,12 @@ Item {
         interval: 2000
         repeat: true
         triggeredOnStart: true
-        running: root.activity.ambientMode && root.activeScreensaver === "spotify"
-            && root.store.spotify.status === "playing" && !root.effectiveReducedMotion
+        running: root.store.spotify.status === "playing" && !root.effectiveReducedMotion
             && !root.previewMode
+            && (root.activity.ambientMode
+                ? root.activeScreensaver === "spotify"
+                : root.currentDashboard === "spotify"
+                    && String(root.preferences.spotifyVisual || "lyrics") !== "lyrics")
         onTriggered: root.bridge.requestSpectrum()
     }
 

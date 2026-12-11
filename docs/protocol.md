@@ -162,8 +162,8 @@ The only actions are:
   leases the audio spectrum for six seconds. While the lease is renewed the
   daemon runs `cava` on the default PipeWire output and sends every client
   `{"type": "spectrum", "schema_version": 1, "bands": [...]}` lines at 30 fps,
-  112 integers from 0 to 100, left channel mirrored so the bass sits in the
-  middle. Without `cava` installed no frames arrive and the portal falls back
+  112 integers from 0 to 100, both channels averaged and ordered from bass
+  to treble. Without `cava` installed no frames arrive and the portal falls back
   to the output's peak level.
 - `basecamp_open`: takes no agent, capability, or `app_id` and requires
   `item_id`, `n<id>` for a notification or `c<id>` for a card in the current

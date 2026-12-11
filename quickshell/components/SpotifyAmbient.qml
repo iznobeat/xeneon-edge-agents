@@ -194,7 +194,7 @@ Item {
                     + 0.25 * Math.sin(root.time * (2.1 + (index % 7) * 0.53) + index * 1.7)
                     + 0.20 * Math.sin(root.time * (5.3 + (index % 5) * 0.9) + index * 0.37)
                 readonly property real energy: root.bands.length > index
-                    ? Number(root.bands[index]) * (0.9 + root.beat * 0.15)
+                    ? Math.pow(Number(root.bands[index]), 0.7) * (0.9 + root.beat * 0.15)
                     : root.reducedMotion
                         ? root.level * envelope * 0.8
                         : channel * envelope * wobble * (1 + root.beat * 0.35)

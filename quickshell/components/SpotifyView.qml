@@ -13,12 +13,15 @@ Item {
     property var theme: ThemePalette.fallback
     property bool reducedMotion: false
     property bool canOpenSpotify: false
+    property var spectrum: ({"bands": [], "at_ms": 0})
+    property string visualMode: "lyrics"
 
     signal playPauseRequested()
     signal nextRequested()
     signal previousRequested()
     signal openRequested()
     signal interacted()
+    signal visualModeRequested(string mode)
 
     readonly property bool available: spotify !== null
         && spotify !== undefined && spotify.available === true
@@ -49,6 +52,13 @@ Item {
         : lyrics.title === spotify.title && lyrics.artist === spotify.artist
             ? lyrics.status
             : "loading"
+    readonly property var visualModes: lyricsShown
+        ? ["lyrics", "spectrum", "wave", "halo"]
+        : ["spectrum", "wave", "halo"]
+    readonly property string effectiveVisualMode: visualModes.indexOf(visualMode) !== -1
+        ? visualMode
+        : visualModes[0]
+    readonly property bool showingLyrics: effectiveVisualMode === "lyrics"
     // Decorative motion runs only while the dashboard is on screen.
     readonly property bool animated: visible && !reducedMotion
     readonly property bool lyricsReady: (lyricsState === "synced"
@@ -536,7 +546,7 @@ Item {
             bottomMargin: 30
         }
         width: Math.round(root.width * 0.42)
-        visible: root.lyricsShown
+        visible: root.available
 
         Rectangle {
             anchors {
@@ -549,22 +559,93 @@ Item {
             color: Qt.alpha(root.accent, 0.2)
         }
 
-        Text {
+        Row {
             id: lyricsLabel
 
-            height: 28
-            verticalAlignment: Text.AlignVCenter
-            text: root.lyricsState === "plain"
-                ? "LYRICS  //  NO TIMING FOR THIS SONG"
-                : "LYRICS"
-            textFormat: Text.PlainText
-            color: root.readableMuted
-            font {
-                family: "monospace"
-                pixelSize: 13
-                weight: Font.DemiBold
-                letterSpacing: 0.8
+            objectName: "spotifyVisualModes"
+            height: 32
+            spacing: 8
+
+            Repeater {
+                model: root.visualModes
+
+                Rectangle {
+                    id: chip
+
+                    required property string modelData
+
+                    readonly property bool selected: modelData === root.effectiveVisualMode
+
+                    width: chipLabel.implicitWidth + 30
+                    height: parent.height
+                    radius: height / 2
+                    color: selected ? Qt.alpha(root.accent, 0.18) : "transparent"
+                    border.width: 1
+                    border.color: Qt.alpha(root.accent, selected ? 0.75 : 0.22)
+
+                    Behavior on color {
+                        enabled: !root.reducedMotion
+                        ColorAnimation { duration: 180 }
+                    }
+
+                    Text {
+                        id: chipLabel
+
+                        anchors.centerIn: parent
+                        text: chip.modelData.toUpperCase()
+                        textFormat: Text.PlainText
+                        color: chip.selected ? root.readableAccent : root.readableMuted
+                        font {
+                            family: "monospace"
+                            pixelSize: 13
+                            weight: Font.DemiBold
+                            letterSpacing: 1.2
+                        }
+                    }
+
+                    TapHandler {
+                        gesturePolicy: TapHandler.ReleaseWithinBounds
+                        onTapped: {
+                            root.interacted()
+                            root.visualModeRequested(chip.modelData)
+                        }
+                    }
+                }
             }
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: root.showingLyrics && root.lyricsState === "plain"
+                leftPadding: 8
+                text: "NO TIMING FOR THIS SONG"
+                textFormat: Text.PlainText
+                color: root.readableMuted
+                font {
+                    family: "monospace"
+                    pixelSize: 12
+                    letterSpacing: 0.8
+                }
+            }
+        }
+
+        SpectrumVisualizer {
+            objectName: "spotifyVisualizer"
+            anchors {
+                left: parent.left
+                right: parent.right
+                top: lyricsLabel.bottom
+                bottom: parent.bottom
+                topMargin: 18
+            }
+            visible: !root.showingLyrics
+            running: visible && root.animated
+            mode: root.effectiveVisualMode
+            spectrum: root.spectrum
+            playing: root.playing
+            artUrl: root.available ? String(root.spotify.art_url || "") : ""
+            theme: root.theme
+            accent: root.theme.green
+            accentTwo: root.theme.magenta
         }
 
         ListView {
@@ -579,7 +660,7 @@ Item {
                 topMargin: 18
             }
             clip: true
-            visible: root.lyricsReady
+            visible: root.lyricsReady && root.showingLyrics
             model: root.lyricsReady ? root.lyricLines : []
             spacing: 14
             boundsBehavior: Flickable.StopAtBounds
@@ -759,7 +840,7 @@ Item {
                 right: parent.right
                 verticalCenter: lyricList.verticalCenter
             }
-            visible: root.lyricsShown && !root.lyricsReady
+            visible: root.lyricsShown && !root.lyricsReady && root.showingLyrics
             horizontalAlignment: Text.AlignHCenter
 
             // Breathes while a lookup is under way.
