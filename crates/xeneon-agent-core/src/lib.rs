@@ -12,6 +12,7 @@ pub mod pintomind;
 pub mod protocol;
 pub mod runtime;
 pub mod slack;
+pub mod spectrum;
 pub mod spotify;
 pub mod t3code;
 pub mod usage;

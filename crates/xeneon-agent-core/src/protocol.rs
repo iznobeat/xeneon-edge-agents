@@ -94,6 +94,7 @@ pub fn validate_command(command: &PortalCommand) -> Result<(), CommandError> {
         | ActionKind::PintomindDown
         | ActionKind::PintomindDevices
         | ActionKind::PintomindTailscale
+        | ActionKind::AudioSpectrum
         | ActionKind::GameShow
         | ActionKind::VoiceStart
         | ActionKind::VoiceStop

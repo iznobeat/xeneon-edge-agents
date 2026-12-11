@@ -2,9 +2,8 @@ import QtQuick
 import QtQuick.Effects
 import "../state/ThemePalette.js" as ThemePalette
 
-// Spotify screensaver: the playing track over its own blurred cover, with a
-// visualizer driven by the default output's live peak level. Spotify's own
-// stream reports no channel layout PipeWire can meter, so the sink is read.
+// Spotify screensaver: the playing track over its own blurred cover, with the
+// daemon's cava spectrum of the default output, or its peak level without cava.
 Item {
     id: root
 
@@ -36,6 +35,9 @@ Item {
     property double lastBeatMs: 0
 
     // Loaded by URL so the portal still loads where Quickshell's PipeWire module is missing.
+    property var spectrum: ({"bands": [], "at_ms": 0})
+    property var bands: []
+
     Loader {
         id: meter
 
@@ -66,6 +68,9 @@ Item {
                 root.beat = 1
             }
             root.beat = Math.max(0, root.beat - dt * 3.2)
+            var fresh = root.listening && !root.reducedMotion && root.spectrum
+                && Array.isArray(root.spectrum.bands) && now - Number(root.spectrum.at_ms) < 500
+            root.bands = fresh ? root.spectrum.bands : []
         }
     }
 
@@ -188,9 +193,11 @@ Item {
                 readonly property real wobble: 0.55
                     + 0.25 * Math.sin(root.time * (2.1 + (index % 7) * 0.53) + index * 1.7)
                     + 0.20 * Math.sin(root.time * (5.3 + (index % 5) * 0.9) + index * 0.37)
-                readonly property real energy: root.reducedMotion
-                    ? root.level * envelope * 0.8
-                    : channel * envelope * wobble * (1 + root.beat * 0.35)
+                readonly property real energy: root.bands.length > index
+                    ? Number(root.bands[index]) * (0.9 + root.beat * 0.15)
+                    : root.reducedMotion
+                        ? root.level * envelope * 0.8
+                        : channel * envelope * wobble * (1 + root.beat * 0.35)
 
                 x: index * (visualizer.barWidth + visualizer.gap)
                 anchors.bottom: parent.bottom

@@ -184,6 +184,10 @@ QtObject {
         return sendBuilt("pintomind_tailscale", "", "", store.sequence, "", slot)
     }
 
+    function requestSpectrum() {
+        return sendBuilt("audio_spectrum", "", "", store.sequence, "", "")
+    }
+
     function joinMeeting(meetingId) {
         return sendBuilt("meet_open", "", "", store.sequence, "", meetingId)
     }

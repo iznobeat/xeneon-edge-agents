@@ -85,6 +85,7 @@ pub enum ActionKind {
     PintomindDown,
     PintomindDevices,
     PintomindTailscale,
+    AudioSpectrum,
     GameShow,
     VoiceStart,
     VoiceStop,
@@ -786,6 +787,10 @@ pub enum ServerMessage {
         level: String,
         code: String,
         message: String,
+    },
+    Spectrum {
+        schema_version: u32,
+        bands: Vec<u8>,
     },
 }
 

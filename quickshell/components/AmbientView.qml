@@ -15,6 +15,7 @@ Item {
     property string scene: "constellation"
     property var spotify: ({"available": false})
     property var lyrics: ({"status": "off", "lines": []})
+    property var spectrum: ({"bands": [], "at_ms": 0})
     property var pintomind: ({"available": false, "slots": []})
     property real revealProgress: active ? 1 : 0
     property real orbitPhase: 0.125
@@ -225,6 +226,7 @@ Item {
         progress: root.centerProgress
         spotify: root.spotify
         lyrics: root.lyrics
+        spectrum: root.spectrum
         theme: root.theme
         reducedMotion: root.reducedMotion
     }

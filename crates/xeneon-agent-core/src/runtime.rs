@@ -39,6 +39,7 @@ use crate::{
     pintomind::{PintomindClient, PintomindOperation},
     protocol::{command_capability_matches, validate_command},
     slack::{SlackClient, is_slack_link},
+    spectrum::SpectrumHub,
     spotify::{SpotifyClient, spotify_changed},
     t3code::{self, T3codeClient, T3codeTarget},
     usage::UsageCollector,
@@ -204,6 +205,7 @@ pub struct DaemonRuntime {
     github: GithubClient,
     meet: MeetClient,
     pintomind: PintomindClient,
+    spectrum: SpectrumHub,
     voice: Arc<Mutex<VoiceController>>,
     order_operation: Arc<Mutex<()>>,
     updates: watch::Sender<String>,
@@ -260,6 +262,13 @@ impl DaemonRuntime {
         let github = GithubClient::new(config.github.clone());
         let meet = MeetClient::new(config.meet.clone());
         let pintomind = PintomindClient::new(config.pintomind.clone());
+        let spectrum = SpectrumHub::new(
+            "cava",
+            env::var_os("XDG_RUNTIME_DIR")
+                .map(PathBuf::from)
+                .unwrap_or_else(env::temp_dir)
+                .join("xeneon-edge-agents/cava.conf"),
+        );
         Ok((
             Self {
                 herdr: herdr_client(&config),
@@ -291,6 +300,7 @@ impl DaemonRuntime {
                 github,
                 meet,
                 pintomind,
+                spectrum,
                 voice: Arc::new(Mutex::new(voice)),
                 order_operation: Arc::new(Mutex::new(())),
                 updates,
@@ -975,6 +985,7 @@ impl DaemonRuntime {
         let (read, mut write) = stream.into_split();
         let mut lines = BufReader::new(read).lines();
         let mut updates = self.updates.subscribe();
+        let mut spectrum = self.spectrum.subscribe();
         let initial = updates.borrow().clone();
         write.write_all(initial.as_bytes()).await?;
         write.write_all(b"\n").await?;
@@ -987,6 +998,15 @@ impl DaemonRuntime {
                     write.write_all(next.as_bytes()).await?;
                     write.write_all(b"\n").await?;
                     write.flush().await?;
+                }
+                changed = spectrum.changed() => {
+                    changed.context("spectrum publisher closed")?;
+                    let frame = spectrum.borrow_and_update().clone();
+                    if let Some(frame) = frame {
+                        write.write_all(frame.as_bytes()).await?;
+                        write.write_all(b"\n").await?;
+                        write.flush().await?;
+                    }
                 }
                 line = lines.next_line() => {
                     let Some(line) = line? else {
@@ -1096,6 +1116,11 @@ impl DaemonRuntime {
                     )
                 }
             };
+        }
+
+        if command.action == ActionKind::AudioSpectrum {
+            self.spectrum.request();
+            return action_ok(&command.request_id, "audio_spectrum_leased");
         }
 
         if matches!(
@@ -1361,6 +1386,7 @@ impl DaemonRuntime {
             | ActionKind::PintomindDown
             | ActionKind::PintomindDevices
             | ActionKind::PintomindTailscale
+            | ActionKind::AudioSpectrum
             | ActionKind::GameShow
             | ActionKind::VoiceStart
             | ActionKind::VoiceStop

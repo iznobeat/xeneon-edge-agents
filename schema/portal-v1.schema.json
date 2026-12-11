@@ -6,6 +6,7 @@
     { "$ref": "#/$defs/snapshotMessage" },
     { "$ref": "#/$defs/actionResultMessage" },
     { "$ref": "#/$defs/noticeMessage" },
+    { "$ref": "#/$defs/spectrumMessage" },
     { "$ref": "#/$defs/commandMessage" }
   ],
   "$defs": {
@@ -34,6 +35,7 @@
         "pintomind_down",
         "pintomind_devices",
         "pintomind_tailscale",
+        "audio_spectrum",
         "game_show",
         "voice_start",
         "voice_stop",
@@ -682,6 +684,19 @@
         "level": { "type": "string" },
         "code": { "type": "string" },
         "message": { "type": "string" }
+      }
+    },
+    "spectrumMessage": {
+      "type": "object",
+      "required": ["type", "schema_version", "bands"],
+      "properties": {
+        "type": { "const": "spectrum" },
+        "schema_version": { "const": 1 },
+        "bands": {
+          "type": "array",
+          "maxItems": 128,
+          "items": { "type": "integer", "minimum": 0, "maximum": 100 }
+        }
       }
     },
     "commandMessage": {

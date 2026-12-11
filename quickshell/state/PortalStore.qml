@@ -37,6 +37,7 @@ QtObject {
     property var spotify: ({"available": false})
     // Lyrics for the track named by its title and artist.
     property var lyrics: ({"status": "off", "title": "", "artist": "", "lines": []})
+    property var spectrum: ({"bands": [], "at_ms": 0})
     property var basecamp: ({"available": false})
     property var slack: ({"available": false})
     property var github: ({"available": false})
@@ -1114,8 +1115,20 @@ QtObject {
             return ingestActionResult(envelope)
         if (envelope.type === "notice")
             return ingestNotice(envelope)
+        if (envelope.type === "spectrum")
+            return ingestSpectrum(envelope)
 
         return reject("Unsupported envelope type")
+    }
+
+    function ingestSpectrum(envelope) {
+        if (!Array.isArray(envelope.bands) || envelope.bands.length > 128)
+            return reject("Spectrum bands are invalid")
+        var bands = []
+        for (var index = 0; index < envelope.bands.length; index += 1)
+            bands.push(Math.max(0, Math.min(100, finiteNumber(envelope.bands[index], 0))) / 100)
+        spectrum = {"bands": bands, "at_ms": Date.now()}
+        return true
     }
 
     function ingestSnapshot(snapshot) {
@@ -1235,6 +1248,9 @@ QtObject {
             "code": code,
             "message": safeString(envelope.message, "", 120)
         }
+        // Spectrum lease renewals are background traffic: no toast, and they must not wake the portal.
+        if (result.action === "audio_spectrum")
+            return true
         lastActionResult = result
         actionResultReceived(result)
         return true

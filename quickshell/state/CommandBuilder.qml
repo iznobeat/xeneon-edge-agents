@@ -21,6 +21,7 @@ QtObject {
         "pintomind_down",
         "pintomind_devices",
         "pintomind_tailscale",
+        "audio_spectrum",
         "game_show",
         "voice_start",
         "voice_stop",
@@ -71,6 +72,7 @@ QtObject {
             || action === "pintomind_down"
             || action === "pintomind_devices"
             || action === "pintomind_tailscale"
+            || action === "audio_spectrum"
             || action === "game_show"
             || action === "voice_start"
             || action === "voice_stop"

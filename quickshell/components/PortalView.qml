@@ -1421,6 +1421,17 @@ Item {
         onTriggered: root.requestGame()
     }
 
+    // The daemon runs cava only while this lease is renewed.
+    Timer {
+        interval: 2000
+        repeat: true
+        triggeredOnStart: true
+        running: root.activity.ambientMode && root.activeScreensaver === "spotify"
+            && root.store.spotify.status === "playing" && !root.effectiveReducedMotion
+            && !root.previewMode
+        onTriggered: root.bridge.requestSpectrum()
+    }
+
     // With the agent constellation, other dashboards stay on screen instead of handing over.
     Binding {
         target: root.activity
@@ -1441,6 +1452,7 @@ Item {
         scene: root.activeScreensaver
         spotify: root.store.spotify
         lyrics: root.store.lyrics
+        spectrum: root.store.spectrum
         pintomind: root.store.pintomind
         theme: root.theme
         onWakeRequested: root.notePassiveInteraction()

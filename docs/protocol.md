@@ -158,6 +158,13 @@ The only actions are:
   agent, capability, or `app_id` and make the matching fixed MPRIS call on
   the Spotify desktop client. They are refused unless `spotify` is listed in
   the snapshot's `dashboards`.
+- `audio_spectrum`: takes no agent, capability, `app_id`, or `item_id` and
+  leases the audio spectrum for six seconds. While the lease is renewed the
+  daemon runs `cava` on the default PipeWire output and sends every client
+  `{"type": "spectrum", "schema_version": 1, "bands": [...]}` lines at 30 fps,
+  112 integers from 0 to 100, left channel mirrored so the bass sits in the
+  middle. Without `cava` installed no frames arrive and the portal falls back
+  to the output's peak level.
 - `basecamp_open`: takes no agent, capability, or `app_id` and requires
   `item_id`, `n<id>` for a notification or `c<id>` for a card in the current
   `basecamp` snapshot. Snapshots never carry URLs; the daemon looks the id up

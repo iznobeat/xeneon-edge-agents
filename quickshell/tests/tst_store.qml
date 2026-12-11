@@ -651,6 +651,32 @@ TestCase {
         compare(store.agents[0].actions.approve, null)
     }
 
+    function test_spectrumFramesAreClampedAndLeasesStaySilent() {
+        verify(store.ingestEnvelope({
+            "schema_version": 1,
+            "type": "spectrum",
+            "bands": [0, 50, 100, 250, -3, "x"]
+        }))
+        compare(store.spectrum.bands, [0, 0.5, 1, 1, 0, 0])
+        verify(store.spectrum.at_ms > 0)
+        var tooMany = []
+        for (var index = 0; index < 129; index += 1)
+            tooMany.push(1)
+        verify(!store.ingestEnvelope({"schema_version": 1, "type": "spectrum", "bands": tooMany}))
+
+        var before = store.lastActionResult
+        verify(store.trackCommand({"request_id": "lease-1", "action": "audio_spectrum"}))
+        verify(store.ingestEnvelope({
+            "schema_version": 1,
+            "type": "action_result",
+            "request_id": "lease-1",
+            "ok": true,
+            "code": "ok",
+            "message": "audio_spectrum_leased"
+        }))
+        compare(store.lastActionResult, before)
+    }
+
     function test_actionResultAndNoticeAreNormalized() {
         verify(store.trackCommand({
             "request_id": "request-1",
