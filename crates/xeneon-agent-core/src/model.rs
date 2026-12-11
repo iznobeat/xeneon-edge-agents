@@ -80,6 +80,7 @@ pub enum ActionKind {
     BasecampOpen,
     SlackOpen,
     GithubOpen,
+    MeetOpen,
     GameShow,
     VoiceStart,
     VoiceStop,
@@ -100,6 +101,7 @@ pub enum DashboardKind {
     Basecamp,
     Slack,
     Github,
+    Meet,
     Game,
 }
 
@@ -337,6 +339,30 @@ pub struct GithubSnapshot {
     pub open_pull_requests: u32,
     pub pull_requests: Vec<GithubPullRequest>,
     pub notifications: Vec<GithubNotification>,
+}
+
+/// A Favo Meet room with a call going on. Its join link stays in the daemon;
+/// the portal joins it by `id` (the room slug) with `meet_open`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MeetMeeting {
+    pub id: String,
+    pub title: String,
+    /// Favo Meet's room kind, e.g. `personal` or `team`; empty when unknown.
+    pub kind: String,
+    /// Call start, Unix seconds; 0 when unknown.
+    pub started_at: u64,
+    pub live_count: u32,
+    /// Names of the people in the call, when the room shows them.
+    pub people: Vec<String>,
+    pub you_are_in: bool,
+}
+
+/// Ongoing Favo Meet calls, read from the running Linux client's live file.
+/// `available` is false while the client is not running or signed out.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MeetSnapshot {
+    pub available: bool,
+    pub meetings: Vec<MeetMeeting>,
 }
 
 /// Which agent manager the daemon observes and routes agent actions to.
@@ -611,6 +637,9 @@ pub struct PortalSnapshot {
     /// Populated only while the GitHub dashboard is enabled.
     #[serde(default)]
     pub github: GithubSnapshot,
+    /// Populated only while the Favo Meet dashboard is enabled.
+    #[serde(default)]
+    pub meet: MeetSnapshot,
     pub voice: VoiceSnapshot,
     pub usage: AiUsageSnapshot,
     pub micro: MicroSnapshot,
@@ -643,6 +672,7 @@ impl PortalSnapshot {
             basecamp: BasecampSnapshot::default(),
             slack: SlackSnapshot::default(),
             github: GithubSnapshot::default(),
+            meet: MeetSnapshot::default(),
             voice: VoiceSnapshot::default(),
             usage: AiUsageSnapshot::default(),
             micro: MicroSnapshot::default(),

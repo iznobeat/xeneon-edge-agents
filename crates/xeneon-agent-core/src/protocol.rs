@@ -1,6 +1,9 @@
 use thiserror::Error;
 
-use crate::model::{ActionKind, AgentView, PortalCommand, SCHEMA_VERSION};
+use crate::{
+    meet::is_meet_slug,
+    model::{ActionKind, AgentView, PortalCommand, SCHEMA_VERSION},
+};
 
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum CommandError {
@@ -20,7 +23,9 @@ pub enum CommandError {
     MissingAppId,
     #[error("app_id is not accepted for this action")]
     UnexpectedAppId,
-    #[error("a published item_id is required for basecamp_open and slack_open")]
+    #[error(
+        "a published item_id is required for basecamp_open, slack_open, github_open and meet_open"
+    )]
     MissingItemId,
     #[error("item_id is not accepted for this action")]
     UnexpectedItemId,
@@ -50,6 +55,8 @@ pub fn validate_command(command: &PortalCommand) -> Result<(), CommandError> {
         (ActionKind::SlackOpen, _) => return Err(CommandError::MissingItemId),
         (ActionKind::GithubOpen, Some(id)) if is_github_item_id(id) => {}
         (ActionKind::GithubOpen, _) => return Err(CommandError::MissingItemId),
+        (ActionKind::MeetOpen, Some(id)) if is_meet_slug(id) => {}
+        (ActionKind::MeetOpen, _) => return Err(CommandError::MissingItemId),
         (_, None) => {}
         (_, Some(_)) => return Err(CommandError::UnexpectedItemId),
     }
@@ -63,6 +70,7 @@ pub fn validate_command(command: &PortalCommand) -> Result<(), CommandError> {
         | ActionKind::BasecampOpen
         | ActionKind::SlackOpen
         | ActionKind::GithubOpen
+        | ActionKind::MeetOpen
         | ActionKind::GameShow
         | ActionKind::VoiceStart
         | ActionKind::VoiceStop
@@ -273,6 +281,32 @@ mod tests {
             );
         }
         for good in ["p9001", "n123"] {
+            command.item_id = Some(good.into());
+            assert_eq!(validate_command(&command), Ok(()));
+        }
+    }
+
+    #[test]
+    fn meet_open_takes_only_a_room_slug() {
+        let mut command = command(ActionKind::MeetOpen);
+        command.agent_id = None;
+        for bad in [
+            "",
+            "x",
+            "-standup",
+            "standup-",
+            "Standup",
+            "a/b",
+            "standup?move=1",
+        ] {
+            command.item_id = Some(bad.into());
+            assert_eq!(
+                validate_command(&command),
+                Err(CommandError::MissingItemId),
+                "{bad}"
+            );
+        }
+        for good in ["standup", "team-42"] {
             command.item_id = Some(good.into());
             assert_eq!(validate_command(&command), Ok(()));
         }

@@ -29,6 +29,7 @@
         "basecamp_open",
         "slack_open",
         "github_open",
+        "meet_open",
         "game_show",
         "voice_start",
         "voice_stop",
@@ -50,7 +51,7 @@
         "switchable": { "type": "boolean" }
       }
     },
-    "dashboard": { "enum": ["agents", "spotify", "basecamp", "slack", "github", "game"] },
+    "dashboard": { "enum": ["agents", "spotify", "basecamp", "slack", "github", "meet", "game"] },
     "githubId": { "type": "string", "pattern": "^[pn][0-9]{1,20}$" },
     "github": {
       "type": "object",
@@ -90,6 +91,35 @@
               "repo": { "type": "string", "maxLength": 128 },
               "reason": { "type": "string", "maxLength": 32 },
               "at": { "type": "integer", "minimum": 0 }
+            }
+          }
+        }
+      }
+    },
+    "meetId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$" },
+    "meet": {
+      "type": "object",
+      "required": ["available"],
+      "properties": {
+        "available": { "type": "boolean" },
+        "meetings": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "required": ["id", "title", "kind", "started_at", "live_count", "people", "you_are_in"],
+            "properties": {
+              "id": { "$ref": "#/$defs/meetId" },
+              "title": { "type": "string", "maxLength": 80 },
+              "kind": { "type": "string", "maxLength": 16 },
+              "started_at": { "type": "integer", "minimum": 0 },
+              "live_count": { "type": "integer", "minimum": 0, "maximum": 999 },
+              "people": {
+                "type": "array",
+                "maxItems": 16,
+                "items": { "type": "string", "maxLength": 48 }
+              },
+              "you_are_in": { "type": "boolean" }
             }
           }
         }
@@ -548,6 +578,7 @@
         "basecamp": { "$ref": "#/$defs/basecamp" },
         "slack": { "$ref": "#/$defs/slack" },
         "github": { "$ref": "#/$defs/github" },
+        "meet": { "$ref": "#/$defs/meet" },
         "desktop_apps": {
           "type": "array",
           "maxItems": 4,
@@ -611,7 +642,8 @@
           "oneOf": [
             { "$ref": "#/$defs/basecampId" },
             { "$ref": "#/$defs/slackId" },
-            { "$ref": "#/$defs/githubId" }
+            { "$ref": "#/$defs/githubId" },
+            { "$ref": "#/$defs/meetId" }
           ]
         }
       }

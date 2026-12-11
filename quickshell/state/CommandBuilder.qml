@@ -16,6 +16,7 @@ QtObject {
         "basecamp_open",
         "slack_open",
         "github_open",
+        "meet_open",
         "game_show",
         "voice_start",
         "voice_stop",
@@ -61,6 +62,7 @@ QtObject {
             || action === "basecamp_open"
             || action === "slack_open"
             || action === "github_open"
+            || action === "meet_open"
             || action === "game_show"
             || action === "voice_start"
             || action === "voice_stop"
@@ -122,9 +124,16 @@ QtObject {
             return null
         }
 
+        if (action === "meet_open"
+                && !/^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$/.test(normalizedItemId)) {
+            lastError = "Meet join requires a published meeting id"
+            return null
+        }
+
         if (action !== "basecamp_open" && action !== "slack_open"
-                && action !== "github_open" && normalizedItemId !== "") {
-            lastError = "Only basecamp_open, slack_open, and github_open accept an item_id"
+                && action !== "github_open" && action !== "meet_open"
+                && normalizedItemId !== "") {
+            lastError = "Only basecamp_open, slack_open, github_open, and meet_open accept an item_id"
             return null
         }
 

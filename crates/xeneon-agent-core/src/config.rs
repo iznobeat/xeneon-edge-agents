@@ -32,6 +32,7 @@ pub struct Config {
     pub basecamp: BasecampConfig,
     pub slack: SlackConfig,
     pub github: GithubConfig,
+    pub meet: MeetConfig,
     pub game: GameConfig,
     pub t3code: T3codeConfig,
     pub herdr: HerdrConfig,
@@ -134,7 +135,7 @@ pub const MAX_DESKTOP_APPS: usize = 4;
 pub const DESKTOP_APPS_FILE_NAME: &str = "desktop-apps.toml";
 /// Per-machine list of enabled dashboards, also never written by the installer.
 pub const DASHBOARDS_FILE_NAME: &str = "dashboards.toml";
-pub const MAX_DASHBOARDS: usize = 6;
+pub const MAX_DASHBOARDS: usize = 7;
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -148,6 +149,8 @@ struct DashboardsFile {
     slack: Option<SlackConfig>,
     #[serde(default)]
     github: Option<GithubConfig>,
+    #[serde(default)]
+    meet: Option<MeetConfig>,
     #[serde(default)]
     game: Option<GameConfig>,
 }
@@ -232,6 +235,13 @@ fn is_github_name(name: &str) -> bool {
         && name
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct MeetConfig {
+    /// The Favo Meet client's live file; `$XDG_RUNTIME_DIR/favo-meet/live.json` when unset.
+    pub live_file: Option<PathBuf>,
 }
 
 pub const MAX_SLACK_CHANNELS: usize = 6;
@@ -398,6 +408,7 @@ impl Default for Config {
             basecamp: BasecampConfig::default(),
             slack: SlackConfig::default(),
             github: GithubConfig::default(),
+            meet: MeetConfig::default(),
             game: GameConfig::default(),
             t3code: T3codeConfig::default(),
             herdr: HerdrConfig::default(),
@@ -484,6 +495,9 @@ impl Config {
             }
             if let Some(github) = file.github {
                 config.github = github;
+            }
+            if let Some(meet) = file.meet {
+                config.meet = meet;
             }
             if let Some(game) = file.game {
                 config.game = game;

@@ -176,6 +176,13 @@ The only actions are:
   `item_id`, `p<id>` for a pull request or `n<id>` for a notification in the
   current `github` snapshot. Snapshots never carry URLs or tokens; the daemon
   opens only the `https://github.com/` page it recorded for that id.
+- `meet_open`: takes no agent, capability, or `app_id` and requires
+  `item_id`, the room slug of a meeting in the current `meet` snapshot. The
+  `meet` snapshot comes from the live file the running Favo Meet Linux client
+  writes to `$XDG_RUNTIME_DIR/favo-meet/live.json`; the daemon holds no Favo
+  Meet token and never calls the server. It opens only the validated
+  `favomeet://join/<slug>` link it recorded for that slug, so the call joins
+  in the Favo Meet desktop app.
 - `desktop_app`: takes no agent or capability and requires `app_id`, one of
   the ids in the snapshot's `desktop_apps` (0-4 entries from the daemon's
   `desktop-apps.toml` or `[[desktop.apps]]` configuration). The daemon focuses the single exact

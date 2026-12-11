@@ -168,6 +168,10 @@ QtObject {
         return sendBuilt("game_show", "", "", store.sequence)
     }
 
+    function joinMeeting(meetingId) {
+        return sendBuilt("meet_open", "", "", store.sequence, "", meetingId)
+    }
+
     function openGithubItem(itemId) {
         return sendBuilt("github_open", "", "", store.sequence, "", itemId)
     }

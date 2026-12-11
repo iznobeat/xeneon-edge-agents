@@ -188,6 +188,8 @@ Item {
             return "SLACK"
         if (dashboard === "github")
             return "GITHUB"
+        if (dashboard === "meet")
+            return "FAVO MEET"
         if (dashboard === "game")
             return "GAME"
         return "AGENT COMMAND"
@@ -253,6 +255,12 @@ Item {
                 return "OFFLINE"
             return store.github.notifications.length + " UNREAD"
         }
+        if (dashboard === "meet") {
+            if (store.meet.available !== true)
+                return "OFFLINE"
+            var live = store.meet.meetings.length
+            return live === 0 ? "QUIET" : live + " LIVE"
+        }
         if (dashboard === "game")
             return "TOUCH TO PLAY"
         var order = pendingAgentOrderRequest !== ""
@@ -278,6 +286,8 @@ Item {
             return theme.magenta
         if (dashboard === "github")
             return theme.orange
+        if (dashboard === "meet")
+            return theme.blue
         if (dashboard === "game")
             return theme.cyan
         return theme.accent
@@ -1282,6 +1292,29 @@ Item {
         onInteracted: root.activity.noteUserActivity()
         onOpenRequested: function(itemId) {
             root.bridge.openGithubItem(itemId)
+        }
+    }
+
+    MeetView {
+        objectName: "meetDashboard"
+        anchors {
+            left: parent.left
+            right: parent.right
+            top: header.bottom
+            bottom: parent.bottom
+            leftMargin: 24
+            rightMargin: 24
+            topMargin: 8
+            bottomMargin: 16
+        }
+        visible: root.currentDashboard === "meet"
+        meet: root.store.meet
+        theme: root.theme
+        reducedMotion: root.effectiveReducedMotion
+        enabled: root.controlCenterInteractive
+        onInteracted: root.activity.noteUserActivity()
+        onJoinRequested: function(meetingId) {
+            root.bridge.joinMeeting(meetingId)
         }
     }
 

@@ -40,6 +40,7 @@ QtObject {
     property var basecamp: ({"available": false})
     property var slack: ({"available": false})
     property var github: ({"available": false})
+    property var meet: ({"available": false, "meetings": []})
     property var health: ({})
     property var voice: ({
         "available": false,
@@ -126,6 +127,7 @@ QtObject {
         basecamp = {"available": false}
         slack = {"available": false}
         github = {"available": false}
+        meet = {"available": false, "meetings": []}
         health = {}
         voice = {
             "available": false,
@@ -324,7 +326,7 @@ QtObject {
     }
 
     function normalizeDashboards(value) {
-        var known = ["agents", "spotify", "basecamp", "slack", "github", "game"]
+        var known = ["agents", "spotify", "basecamp", "slack", "github", "meet", "game"]
         var result = []
         if (Array.isArray(value)) {
             for (var index = 0; index < value.length; index += 1) {
@@ -571,6 +573,41 @@ QtObject {
             "channels": channels,
             "notifications": notifications
         }
+    }
+
+    // Meetings carry no links; the id is the room slug, which the daemon maps
+    // back to its own join link.
+    function normalizeMeet(value) {
+        if (value === null || typeof value !== "object" || value.available !== true)
+            return {"available": false, "meetings": []}
+        var kinds = ["instant", "personal", "team"]
+        var meetings = []
+        var source = Array.isArray(value.meetings) ? value.meetings : []
+        for (var index = 0; index < source.length && meetings.length < 12; index += 1) {
+            var meeting = source[index] || {}
+            var id = safeString(meeting.id, "", 40)
+            if (!/^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$/.test(id))
+                continue
+            var people = []
+            var sourcePeople = Array.isArray(meeting.people) ? meeting.people : []
+            for (var p = 0; p < sourcePeople.length && people.length < 16; p += 1) {
+                var name = safeString(sourcePeople[p], "", 48)
+                if (name !== "")
+                    people.push(name)
+            }
+            var kind = safeString(meeting.kind, "", 16)
+            meetings.push({
+                "id": id,
+                "title": safeString(meeting.title, id, 80) || id,
+                "kind": kinds.indexOf(kind) === -1 ? "" : kind,
+                "started_at": Math.max(0, Math.floor(finiteNumber(meeting.started_at, 0))),
+                "live_count": Math.max(people.length,
+                    Math.min(999, Math.max(0, Math.floor(finiteNumber(meeting.live_count, 0))))),
+                "people": people,
+                "you_are_in": meeting.you_are_in === true
+            })
+        }
+        return {"available": true, "meetings": meetings}
     }
 
     // GitHub items carry no URLs; ids are `p<number>` or `n<number>` and only
@@ -1091,6 +1128,7 @@ QtObject {
         basecamp = normalizeBasecamp(snapshot.basecamp)
         slack = normalizeSlack(snapshot.slack)
         github = normalizeGithub(snapshot.github)
+        meet = normalizeMeet(snapshot.meet)
         var nextSignature = semanticSignature(
             nextConnection,
             nextAgents,

@@ -135,6 +135,9 @@ user token stays in an owner-only `slack.toml` and never reaches the portal.
 A GitHub dashboard lists an organization's open pull requests next to your
 unread notifications, read through the signed-in `gh` CLI (optionally as a
 named `gh` account).
+A Favo Meet dashboard shows the calls going on now, with who is in them, and
+joins one in the Favo Meet desktop app on tap. It reads the live file the
+running Favo Meet Linux client writes, so it needs no token of its own.
 The desktop apps the daemon may focus or launch are configured per machine in
 `~/.config/xeneon-edge-agents/desktop-apps.toml` (Spotify and Discord when the
 file is absent; see `config/xeneon-edge-agents/desktop-apps.toml.example`).

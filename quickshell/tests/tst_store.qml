@@ -102,6 +102,28 @@ TestCase {
         }
     }
 
+    function test_meetKeepsOnlyValidRoomsAndNames() {
+        var normalized = store.normalizeMeet({
+            "available": true,
+            "meetings": [
+                {"id": "standup", "title": "Standup", "kind": "team", "started_at": 1700000000,
+                 "live_count": 1, "people": ["Kari", "", 7, "Ola"], "you_are_in": true},
+                {"id": "Bad Slug", "title": "x", "people": []},
+                {"id": "favomeet://join/x", "title": "x", "people": []},
+                {"id": "room-2", "title": "", "kind": "secret", "live_count": -4, "people": "Kari"}
+            ]
+        })
+        compare(normalized.available, true)
+        compare(normalized.meetings.length, 2)
+        compare(normalized.meetings[0].people, ["Kari", "7", "Ola"])
+        compare(normalized.meetings[0].live_count, 3)
+        compare(normalized.meetings[0].you_are_in, true)
+        compare(normalized.meetings[1].title, "room-2")
+        compare(normalized.meetings[1].kind, "")
+        compare(normalized.meetings[1].live_count, 0)
+        compare(store.normalizeMeet({"available": false}).meetings.length, 0)
+    }
+
     function test_slackImagesAreBareCacheFileNamesOnly() {
         var normalized = store.normalizeSlack({
             "available": true,

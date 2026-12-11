@@ -27,6 +27,7 @@ use crate::{
     health::HealthCollector,
     herdr::{HerdrClient, HerdrTarget, SessionDescriptor},
     lyrics::{LyricsClient, LyricsQuery},
+    meet::{MeetClient, is_meet_link},
     micro::MicroCollector,
     model::{
         ActionKind, ActionResult, AgentActions, AgentBackend, AgentBackendSnapshot, AgentOrderMode,
@@ -48,6 +49,8 @@ const SPOTIFY_POSITION_TOLERANCE_MS: u64 = 1_500;
 const BASECAMP_REFRESH: Duration = Duration::from_secs(60);
 const SLACK_REFRESH: Duration = Duration::from_secs(30);
 const GITHUB_REFRESH: Duration = Duration::from_secs(120);
+// A local file written by the Favo Meet client, so reading it often is cheap.
+const MEET_REFRESH: Duration = Duration::from_secs(2);
 // How soon a track change starts a lyrics lookup, and how long a failed one
 // waits before it is tried again.
 const LYRICS_POLL: Duration = Duration::from_millis(500);
@@ -157,6 +160,8 @@ struct RuntimeState {
     slack_urls: HashMap<String, String>,
     /// github.com pages of published commits and notifications by id.
     github_urls: HashMap<String, String>,
+    /// `favomeet://join` links of published meetings by id.
+    meet_urls: HashMap<String, String>,
     t3code_sequence: Option<u64>,
     targets: HashMap<String, AgentTarget>,
     observed: HashMap<String, ObservedAgent>,
@@ -191,6 +196,7 @@ pub struct DaemonRuntime {
     basecamp: BasecampClient,
     slack: SlackClient,
     github: GithubClient,
+    meet: MeetClient,
     voice: Arc<Mutex<VoiceController>>,
     order_operation: Arc<Mutex<()>>,
     updates: watch::Sender<String>,
@@ -245,6 +251,7 @@ impl DaemonRuntime {
         let basecamp = BasecampClient::new(config.basecamp.clone());
         let slack = SlackClient::new(config.slack.clone());
         let github = GithubClient::new(config.github.clone());
+        let meet = MeetClient::new(config.meet.clone());
         Ok((
             Self {
                 herdr: herdr_client(&config),
@@ -259,6 +266,7 @@ impl DaemonRuntime {
                     basecamp_urls: HashMap::new(),
                     slack_urls: HashMap::new(),
                     github_urls: HashMap::new(),
+                    meet_urls: HashMap::new(),
                     t3code_sequence: None,
                     targets: HashMap::new(),
                     observed: HashMap::new(),
@@ -272,6 +280,7 @@ impl DaemonRuntime {
                 basecamp,
                 slack,
                 github,
+                meet,
                 voice: Arc::new(Mutex::new(voice)),
                 order_operation: Arc::new(Mutex::new(())),
                 updates,
@@ -420,6 +429,14 @@ impl DaemonRuntime {
                 state.github_urls = sample.urls;
                 let changed = state.snapshot.github != sample.snapshot;
                 state.snapshot.github = sample.snapshot;
+                changed
+            }),
+            self.dashboard_loop(DashboardKind::Meet, MEET_REFRESH, || async {
+                let sample = self.meet.sample().await;
+                let mut state = self.state.write().await;
+                state.meet_urls = sample.urls;
+                let changed = state.snapshot.meet != sample.snapshot;
+                state.snapshot.meet = sample.snapshot;
                 changed
             }),
             self.lyrics_loop(),
@@ -1068,6 +1085,41 @@ impl DaemonRuntime {
             };
         }
 
+        if command.action == ActionKind::MeetOpen {
+            let url = {
+                let state = self.state.read().await;
+                command
+                    .item_id
+                    .as_deref()
+                    .and_then(|id| state.meet_urls.get(id).cloned())
+            };
+            let Some(url) = url.filter(|url| is_meet_link(url)) else {
+                return action_error(
+                    &command.request_id,
+                    "target_unavailable",
+                    "the meeting is no longer on the dashboard",
+                );
+            };
+            if !self.config.dashboards.contains(&DashboardKind::Meet) {
+                return action_error(
+                    &command.request_id,
+                    "target_unavailable",
+                    "the Favo Meet dashboard is not enabled",
+                );
+            }
+            return match self.desktop.open_url(&url).await {
+                Ok(()) => action_ok(&command.request_id, "meet_joined"),
+                Err(error) => {
+                    tracing::warn!(%error, "Favo Meet join failed");
+                    action_error(
+                        &command.request_id,
+                        "target_unavailable",
+                        "Favo Meet could not be opened",
+                    )
+                }
+            };
+        }
+
         if command.action == ActionKind::GithubOpen {
             let url = {
                 let state = self.state.read().await;
@@ -1281,6 +1333,7 @@ impl DaemonRuntime {
             | ActionKind::BasecampOpen
             | ActionKind::SlackOpen
             | ActionKind::GithubOpen
+            | ActionKind::MeetOpen
             | ActionKind::GameShow
             | ActionKind::VoiceStart
             | ActionKind::VoiceStop
