@@ -25,6 +25,23 @@ Item {
             ? String(preferences.dashboard)
             : dashboards[0]
     readonly property bool agentsDashboard: currentDashboard === "agents"
+    readonly property var screensavers: ["constellation", "spotify", "pintomind", "auto"].filter(function(name) {
+        return name === "constellation" || name === "auto" || dashboards.indexOf(name) !== -1
+    })
+    readonly property string screensaverChoice: screensavers.indexOf(String(preferences.screensaver || "")) !== -1
+        ? String(preferences.screensaver)
+        : "constellation"
+    readonly property string activeScreensaver: {
+        if (screensaverChoice !== "auto")
+            return screensaverChoice
+        if (screensavers.indexOf("spotify") !== -1 && store.spotify.available === true
+                && store.spotify.status === "playing")
+            return "spotify"
+        if (screensavers.indexOf("pintomind") !== -1 && store.pintomind.available === true
+                && store.pintomind.slots.some(function(slot) { return slot.worktree !== "" }))
+            return "pintomind"
+        return "constellation"
+    }
     // The game page runs in its own window under the header; the live panel
     // shrinks to the header while it is shown (see PortalPanel).
     readonly property bool gameShown: currentDashboard === "game"
@@ -387,6 +404,19 @@ Item {
         return true
     }
 
+    function cycleScreensaver() {
+        var next = screensavers[(screensavers.indexOf(screensaverChoice) + 1) % screensavers.length]
+        preferences.screensaver = next
+        if (typeof preferences.sync === "function")
+            preferences.sync()
+        return next
+    }
+
+    function previewScreensaver() {
+        paletteSettingsOpen = false
+        return activity.startAmbient()
+    }
+
     function togglePaletteSettings() {
         activity.noteUserActivity()
         paletteSettingsOpen = !paletteSettingsOpen
@@ -464,10 +494,13 @@ Item {
         dimmed: root.displayDimmed
         paletteOpen: root.paletteSettingsOpen
         paletteCustom: paletteSettings.customized
+        screensaver: root.screensaverChoice
         theme: root.theme
         opacity: root.displayDimmed ? 0.58 : 1
         z: 80
         onDimToggleRequested: root.toggleDisplayDim()
+        onScreensaverCycleRequested: root.cycleScreensaver()
+        onScreensaverPreviewRequested: root.previewScreensaver()
         onPaletteToggleRequested: root.togglePaletteSettings()
 
         Behavior on opacity {
@@ -1388,11 +1421,11 @@ Item {
         onTriggered: root.requestGame()
     }
 
-    // Other dashboards stay on screen instead of handing over to ambient.
+    // With the agent constellation, other dashboards stay on screen instead of handing over.
     Binding {
         target: root.activity
         property: "ambientAllowed"
-        value: root.agentsDashboard
+        value: root.agentsDashboard || root.activeScreensaver !== "constellation"
     }
 
     AmbientView {
@@ -1405,6 +1438,10 @@ Item {
         health: root.store.health
         voice: root.store.voice
         connectionState: root.store.connection.state
+        scene: root.activeScreensaver
+        spotify: root.store.spotify
+        lyrics: root.store.lyrics
+        pintomind: root.store.pintomind
         theme: root.theme
         onWakeRequested: root.notePassiveInteraction()
     }

@@ -131,6 +131,8 @@ ShellRoot {
             property bool dimmed: false
             // Last dashboard shown; ignored if it is no longer enabled.
             property string dashboard: "agents"
+            // constellation, spotify, pintomind or auto
+            property string screensaver: "constellation"
             property string readyColorRole: "muted"
             property string successColorRole: "green"
             property string workingColorRole: "blue"

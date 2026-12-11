@@ -33,6 +33,13 @@ QtObject {
         evaluate(now)
     }
 
+    function startAmbient(nowMs) {
+        var now = nowMs === undefined ? Date.now() : nowMs
+        lastUserActivityMs = now - inactivityMs
+        eventWakeUntilMs = 0
+        return evaluate(now)
+    }
+
     function noteEvent(nowMs) {
         var now = nowMs === undefined ? Date.now() : nowMs
 

@@ -12,6 +12,10 @@ Item {
     property var health: ({})
     property var voice: ({})
     property string connectionState: "reconnecting"
+    property string scene: "constellation"
+    property var spotify: ({"available": false})
+    property var lyrics: ({"status": "off", "lines": []})
+    property var pintomind: ({"available": false, "slots": []})
     property real revealProgress: active ? 1 : 0
     property real orbitPhase: 0.125
     property real orbitBoostPhase: 0
@@ -214,10 +218,32 @@ Item {
         opacity: root.curtainProgress
     }
 
+    SpotifyAmbient {
+        anchors.fill: parent
+        visible: root.scene === "spotify"
+        running: visible && root.visible
+        progress: root.centerProgress
+        spotify: root.spotify
+        lyrics: root.lyrics
+        theme: root.theme
+        reducedMotion: root.reducedMotion
+    }
+
+    PintomindAmbient {
+        anchors.fill: parent
+        visible: root.scene === "pintomind"
+        running: visible && root.visible
+        progress: root.centerProgress
+        pintomind: root.pintomind
+        theme: root.theme
+        reducedMotion: root.reducedMotion
+    }
+
     Item {
         id: constellation
         objectName: "ambientConstellation"
 
+        visible: root.scene === "constellation"
         width: 1900
         height: 580
         anchors.centerIn: parent

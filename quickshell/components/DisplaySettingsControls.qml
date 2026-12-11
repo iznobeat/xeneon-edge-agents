@@ -8,11 +8,14 @@ Item {
     property bool paletteOpen: false
     property bool paletteCustom: false
     property var theme: ThemePalette.fallback
+    property string screensaver: "constellation"
 
     signal dimToggleRequested()
     signal paletteToggleRequested()
+    signal screensaverCycleRequested()
+    signal screensaverPreviewRequested()
 
-    width: 200
+    width: 304
     height: 52
 
     Row {
@@ -45,6 +48,19 @@ Item {
             theme: root.theme
             checked: root.paletteOpen || root.paletteCustom
             onToggled: root.paletteToggleRequested()
+        }
+
+        DisplaySettingButton {
+            objectName: "screensaverSettingButton"
+            width: 96
+            height: parent.height
+            label: "SAVER"
+            stateLabel: root.screensaver === "constellation" ? "AGENTS" : root.screensaver.toUpperCase()
+            accent: root.theme.green
+            theme: root.theme
+            checked: root.screensaver !== "constellation"
+            onToggled: root.screensaverCycleRequested()
+            onHeld: root.screensaverPreviewRequested()
         }
     }
 }

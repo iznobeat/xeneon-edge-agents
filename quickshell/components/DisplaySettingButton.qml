@@ -11,6 +11,7 @@ Rectangle {
     property bool checked: false
 
     signal toggled()
+    signal held()
 
     function activate() {
         if (!enabled)
@@ -103,5 +104,6 @@ Rectangle {
         enabled: root.enabled
         gesturePolicy: TapHandler.ReleaseWithinBounds
         onTapped: root.activate()
+        onLongPressed: root.held()
     }
 }
