@@ -230,16 +230,6 @@ Item {
         scale: 1 + (root.reducedMotion ? 0 : root.beat * 0.025 + root.level * 0.02)
 
         Rectangle {
-            anchors.centerIn: parent
-            width: parent.width + 40 + (root.reducedMotion ? 0 : root.beat * 70)
-            height: width
-            radius: 40 + width * 0.06
-            color: "transparent"
-            border.width: 2
-            border.color: Qt.alpha(root.accent, root.reducedMotion ? 0 : root.beat * 0.6)
-        }
-
-        Rectangle {
             id: artFallback
 
             anchors.fill: parent
