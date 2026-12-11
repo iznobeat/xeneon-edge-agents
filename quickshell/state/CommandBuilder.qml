@@ -17,6 +17,10 @@ QtObject {
         "slack_open",
         "github_open",
         "meet_open",
+        "pintomind_up",
+        "pintomind_down",
+        "pintomind_devices",
+        "pintomind_tailscale",
         "game_show",
         "voice_start",
         "voice_stop",
@@ -63,6 +67,10 @@ QtObject {
             || action === "slack_open"
             || action === "github_open"
             || action === "meet_open"
+            || action === "pintomind_up"
+            || action === "pintomind_down"
+            || action === "pintomind_devices"
+            || action === "pintomind_tailscale"
             || action === "game_show"
             || action === "voice_start"
             || action === "voice_stop"
@@ -130,10 +138,24 @@ QtObject {
             return null
         }
 
-        if (action !== "basecamp_open" && action !== "slack_open"
-                && action !== "github_open" && action !== "meet_open"
-                && normalizedItemId !== "") {
-            lastError = "Only basecamp_open, slack_open, github_open, and meet_open accept an item_id"
+        if (action === "pintomind_up"
+                && !/^[A-Za-z0-9_][A-Za-z0-9._-]{0,63}@[A-Za-z0-9_][A-Za-z0-9._-]{0,63}$/.test(normalizedItemId)) {
+            lastError = "PinToMind start requires a worktree@slot item_id"
+            return null
+        }
+
+        if ((action === "pintomind_down" || action === "pintomind_devices"
+                || action === "pintomind_tailscale")
+                && !/^[A-Za-z0-9_][A-Za-z0-9._-]{0,63}$/.test(normalizedItemId)) {
+            lastError = "PinToMind actions require a published worktree or slot"
+            return null
+        }
+
+        var itemActions = ["basecamp_open", "slack_open", "github_open", "meet_open",
+                           "pintomind_up", "pintomind_down", "pintomind_devices",
+                           "pintomind_tailscale"]
+        if (itemActions.indexOf(action) === -1 && normalizedItemId !== "") {
+            lastError = "Only dashboard open and PinToMind actions accept an item_id"
             return null
         }
 

@@ -81,6 +81,10 @@ pub enum ActionKind {
     SlackOpen,
     GithubOpen,
     MeetOpen,
+    PintomindUp,
+    PintomindDown,
+    PintomindDevices,
+    PintomindTailscale,
     GameShow,
     VoiceStart,
     VoiceStop,
@@ -102,6 +106,7 @@ pub enum DashboardKind {
     Slack,
     Github,
     Meet,
+    Pintomind,
     Game,
 }
 
@@ -363,6 +368,58 @@ pub struct MeetMeeting {
 pub struct MeetSnapshot {
     pub available: bool,
     pub meetings: Vec<MeetMeeting>,
+}
+
+/// A PinToMind dev slot from `bin/env status`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PintomindSlot {
+    pub slot: String,
+    pub port: u16,
+    pub host: String,
+    /// `free`, `checkout` (a known worktree runs there), or `other`.
+    pub state: String,
+    /// Name of the worktree running here; empty when free or unknown.
+    pub worktree: String,
+    pub branch: String,
+    /// The test devices point at this slot.
+    pub devices: bool,
+    /// This machine's Tailscale host routes to this slot.
+    pub tailscale: bool,
+}
+
+/// A PinToMind checkout: the main one first, then the worktrees. The portal
+/// names it by `name`; its path stays in the daemon.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PintomindWorktree {
+    pub name: String,
+    pub branch: String,
+    /// The slot it runs in; empty when stopped.
+    pub slot: String,
+    pub main: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PintomindResult {
+    pub ok: bool,
+    pub message: String,
+    /// Unix seconds.
+    pub at: u64,
+}
+
+/// Dev slots and worktrees of the PinToMind checkout, read with `bin/env
+/// status`. `busy` names the one `bin/env` operation running, if any.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PintomindSnapshot {
+    pub available: bool,
+    pub slots: Vec<PintomindSlot>,
+    pub worktrees: Vec<PintomindWorktree>,
+    /// Test devices are configured, so they can be sent to a slot.
+    pub test_devices: bool,
+    pub tailscale_host: String,
+    pub busy: String,
+    /// Unix seconds when `busy` began.
+    pub busy_since: u64,
+    pub last: Option<PintomindResult>,
 }
 
 /// Which agent manager the daemon observes and routes agent actions to.
@@ -640,6 +697,9 @@ pub struct PortalSnapshot {
     /// Populated only while the Favo Meet dashboard is enabled.
     #[serde(default)]
     pub meet: MeetSnapshot,
+    /// Populated only while the PinToMind dashboard is enabled.
+    #[serde(default)]
+    pub pintomind: PintomindSnapshot,
     pub voice: VoiceSnapshot,
     pub usage: AiUsageSnapshot,
     pub micro: MicroSnapshot,
@@ -673,6 +733,7 @@ impl PortalSnapshot {
             slack: SlackSnapshot::default(),
             github: GithubSnapshot::default(),
             meet: MeetSnapshot::default(),
+            pintomind: PintomindSnapshot::default(),
             voice: VoiceSnapshot::default(),
             usage: AiUsageSnapshot::default(),
             micro: MicroSnapshot::default(),

@@ -15,6 +15,8 @@
 #             notifications, read through the signed-in GitHub CLI (gh)
 #   meet      Favo Meet calls going on now, with a tap to join in the desktop
 #             app; read from the running Favo Meet Linux client's live file
+#   pintomind PinToMind dev slots and worktrees from bin/env: start, move, or
+#             stop a worktree in a slot, and send test devices or Tailscale there
 #   game      A web game full-bleed under the header (Oh No! More Agents by
 #             default), in its own borderless window: Quickshell cannot load
 #             QtWebEngine, so it runs in Qt's qml runtime (needs qt6-webengine)
@@ -59,6 +61,12 @@ card_table = 9711341101
 # live file is $XDG_RUNTIME_DIR/favo-meet/live.json unless set here.
 # [meet]
 # live_file = "/run/user/1000/favo-meet/live.json"
+
+# PinToMind: the main checkout whose bin/env runs the slots, and optionally the
+# Herdr space id (`herdr-app ls`) whose tabs the started servers open in.
+# [pintomind]
+# checkout = "/home/me/pintomind"
+# herdr_space = "sp0123..."
 
 # Game: the page shown by the "game" dashboard. It gets the real size of the
 # area under the header and picks its own scale; touch reaches it as pointer

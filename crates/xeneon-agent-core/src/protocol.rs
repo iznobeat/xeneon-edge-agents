@@ -3,6 +3,7 @@ use thiserror::Error;
 use crate::{
     meet::is_meet_slug,
     model::{ActionKind, AgentView, PortalCommand, SCHEMA_VERSION},
+    pintomind::is_pintomind_name,
 };
 
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -24,7 +25,7 @@ pub enum CommandError {
     #[error("app_id is not accepted for this action")]
     UnexpectedAppId,
     #[error(
-        "a published item_id is required for basecamp_open, slack_open, github_open and meet_open"
+        "a published item_id is required for basecamp_open, slack_open, github_open, meet_open and pintomind actions"
     )]
     MissingItemId,
     #[error("item_id is not accepted for this action")]
@@ -57,6 +58,24 @@ pub fn validate_command(command: &PortalCommand) -> Result<(), CommandError> {
         (ActionKind::GithubOpen, _) => return Err(CommandError::MissingItemId),
         (ActionKind::MeetOpen, Some(id)) if is_meet_slug(id) => {}
         (ActionKind::MeetOpen, _) => return Err(CommandError::MissingItemId),
+        (ActionKind::PintomindUp, Some(id))
+            if id
+                .split_once('@')
+                .is_some_and(|(name, slot)| is_pintomind_name(name) && is_pintomind_name(slot)) => {
+        }
+        (
+            ActionKind::PintomindDown
+            | ActionKind::PintomindDevices
+            | ActionKind::PintomindTailscale,
+            Some(id),
+        ) if is_pintomind_name(id) => {}
+        (
+            ActionKind::PintomindUp
+            | ActionKind::PintomindDown
+            | ActionKind::PintomindDevices
+            | ActionKind::PintomindTailscale,
+            _,
+        ) => return Err(CommandError::MissingItemId),
         (_, None) => {}
         (_, Some(_)) => return Err(CommandError::UnexpectedItemId),
     }
@@ -71,6 +90,10 @@ pub fn validate_command(command: &PortalCommand) -> Result<(), CommandError> {
         | ActionKind::SlackOpen
         | ActionKind::GithubOpen
         | ActionKind::MeetOpen
+        | ActionKind::PintomindUp
+        | ActionKind::PintomindDown
+        | ActionKind::PintomindDevices
+        | ActionKind::PintomindTailscale
         | ActionKind::GameShow
         | ActionKind::VoiceStart
         | ActionKind::VoiceStop
@@ -309,6 +332,41 @@ mod tests {
         for good in ["standup", "team-42"] {
             command.item_id = Some(good.into());
             assert_eq!(validate_command(&command), Ok(()));
+        }
+    }
+
+    #[test]
+    fn pintomind_actions_take_published_names() {
+        let mut up = command(ActionKind::PintomindUp);
+        up.agent_id = None;
+        for bad in [
+            "",
+            "redpanda",
+            "redpanda@",
+            "@main",
+            "../x@main",
+            "redpanda@main@x",
+        ] {
+            up.item_id = Some(bad.into());
+            assert_eq!(
+                validate_command(&up),
+                Err(CommandError::MissingItemId),
+                "{bad}"
+            );
+        }
+        up.item_id = Some("imagician-conversions@local".into());
+        assert_eq!(validate_command(&up), Ok(()));
+        for action in [
+            ActionKind::PintomindDown,
+            ActionKind::PintomindDevices,
+            ActionKind::PintomindTailscale,
+        ] {
+            let mut other = command(action);
+            other.agent_id = None;
+            other.item_id = Some("a@b".into());
+            assert_eq!(validate_command(&other), Err(CommandError::MissingItemId));
+            other.item_id = Some("main".into());
+            assert_eq!(validate_command(&other), Ok(()));
         }
     }
 

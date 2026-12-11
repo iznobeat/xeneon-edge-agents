@@ -183,6 +183,20 @@ The only actions are:
   Meet token and never calls the server. It opens only the validated
   `favomeet://join/<slug>` link it recorded for that slug, so the call joins
   in the Favo Meet desktop app.
+- `pintomind_up`, `pintomind_down`, `pintomind_devices`, `pintomind_tailscale`:
+  take no agent, capability, or `app_id`. `pintomind_up` requires `item_id`
+  `<worktree>@<slot>`, `pintomind_down` a worktree name, and the other two a
+  slot name, all from the current `pintomind` snapshot; snapshots never carry
+  checkout paths. The daemon resolves the names against its own last `bin/env
+  status` sample and runs one fixed `bin/env` subcommand (`up <path> <slot>
+  --replace`, preceded by `down <path>` when the worktree runs in another
+  slot; `down <path>`; `test-devices <slot>`; `tailscale <slot>`) as a
+  transient user service outside its sandbox, one operation at a time. The
+  action result only says it started; the snapshot's `busy` and `last` report
+  progress and outcome. `bin/env status` itself needs `/proc` of the servers,
+  which the sandbox hides, so a watcher unit (`xeneon-edge-pintomind-status`)
+  writes it to `$XDG_RUNTIME_DIR/xeneon-edge-agents/pintomind-status.json`
+  every 3 s and exits with the daemon.
 - `desktop_app`: takes no agent or capability and requires `app_id`, one of
   the ids in the snapshot's `desktop_apps` (0-4 entries from the daemon's
   `desktop-apps.toml` or `[[desktop.apps]]` configuration). The daemon focuses the single exact

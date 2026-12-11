@@ -168,6 +168,22 @@ QtObject {
         return sendBuilt("game_show", "", "", store.sequence)
     }
 
+    function pintomindUp(worktree, slot) {
+        return sendBuilt("pintomind_up", "", "", store.sequence, "", worktree + "@" + slot)
+    }
+
+    function pintomindDown(worktree) {
+        return sendBuilt("pintomind_down", "", "", store.sequence, "", worktree)
+    }
+
+    function pintomindDevices(slot) {
+        return sendBuilt("pintomind_devices", "", "", store.sequence, "", slot)
+    }
+
+    function pintomindTailscale(slot) {
+        return sendBuilt("pintomind_tailscale", "", "", store.sequence, "", slot)
+    }
+
     function joinMeeting(meetingId) {
         return sendBuilt("meet_open", "", "", store.sequence, "", meetingId)
     }

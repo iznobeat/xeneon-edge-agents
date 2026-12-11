@@ -190,6 +190,8 @@ Item {
             return "GITHUB"
         if (dashboard === "meet")
             return "FAVO MEET"
+        if (dashboard === "pintomind")
+            return "PINTOMIND"
         if (dashboard === "game")
             return "GAME"
         return "AGENT COMMAND"
@@ -261,6 +263,16 @@ Item {
             var live = store.meet.meetings.length
             return live === 0 ? "QUIET" : live + " LIVE"
         }
+        if (dashboard === "pintomind") {
+            if (store.pintomind.available !== true)
+                return "OFFLINE"
+            if (store.pintomind.busy !== "")
+                return "WORKING…"
+            var running = store.pintomind.slots.filter(function(slot) {
+                return slot.state !== "free"
+            }).length
+            return running + "/" + store.pintomind.slots.length + " RUNNING"
+        }
         if (dashboard === "game")
             return "TOUCH TO PLAY"
         var order = pendingAgentOrderRequest !== ""
@@ -288,6 +300,8 @@ Item {
             return theme.orange
         if (dashboard === "meet")
             return theme.blue
+        if (dashboard === "pintomind")
+            return theme.red
         if (dashboard === "game")
             return theme.cyan
         return theme.accent
@@ -1316,6 +1330,30 @@ Item {
         onJoinRequested: function(meetingId) {
             root.bridge.joinMeeting(meetingId)
         }
+    }
+
+    PintomindView {
+        objectName: "pintomindDashboard"
+        anchors {
+            left: parent.left
+            right: parent.right
+            top: header.bottom
+            bottom: parent.bottom
+            leftMargin: 24
+            rightMargin: 24
+            topMargin: 8
+            bottomMargin: 16
+        }
+        visible: root.currentDashboard === "pintomind"
+        pintomind: root.store.pintomind
+        theme: root.theme
+        reducedMotion: root.effectiveReducedMotion
+        enabled: root.controlCenterInteractive
+        onInteracted: root.activity.noteUserActivity()
+        onUpRequested: function(worktree, slot) { root.bridge.pintomindUp(worktree, slot) }
+        onDownRequested: function(worktree) { root.bridge.pintomindDown(worktree) }
+        onDevicesRequested: function(slot) { root.bridge.pintomindDevices(slot) }
+        onTailscaleRequested: function(slot) { root.bridge.pintomindTailscale(slot) }
     }
 
     GameView {

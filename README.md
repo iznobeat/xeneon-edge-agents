@@ -138,6 +138,11 @@ named `gh` account).
 A Favo Meet dashboard shows the calls going on now, with who is in them, and
 joins one in the Favo Meet desktop app on tap. It reads the live file the
 running Favo Meet Linux client writes, so it needs no token of its own.
+A PinToMind dashboard shows the `bin/env` dev slots (develop, local, main),
+what runs in each, the worktrees beside them, and where the test devices and
+Tailscale point. Tap a worktree, then a slot, to start or move it there; stop,
+devices, and Tailscale are one tap per slot, with a second tap to confirm a
+stop or a replace.
 The desktop apps the daemon may focus or launch are configured per machine in
 `~/.config/xeneon-edge-agents/desktop-apps.toml` (Spotify and Discord when the
 file is absent; see `config/xeneon-edge-agents/desktop-apps.toml.example`).

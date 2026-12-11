@@ -8,6 +8,7 @@ pub mod lyrics;
 pub mod meet;
 pub mod micro;
 pub mod model;
+pub mod pintomind;
 pub mod protocol;
 pub mod runtime;
 pub mod slack;

@@ -33,6 +33,7 @@ pub struct Config {
     pub slack: SlackConfig,
     pub github: GithubConfig,
     pub meet: MeetConfig,
+    pub pintomind: PintomindConfig,
     pub game: GameConfig,
     pub t3code: T3codeConfig,
     pub herdr: HerdrConfig,
@@ -135,7 +136,7 @@ pub const MAX_DESKTOP_APPS: usize = 4;
 pub const DESKTOP_APPS_FILE_NAME: &str = "desktop-apps.toml";
 /// Per-machine list of enabled dashboards, also never written by the installer.
 pub const DASHBOARDS_FILE_NAME: &str = "dashboards.toml";
-pub const MAX_DASHBOARDS: usize = 7;
+pub const MAX_DASHBOARDS: usize = 8;
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -151,6 +152,8 @@ struct DashboardsFile {
     github: Option<GithubConfig>,
     #[serde(default)]
     meet: Option<MeetConfig>,
+    #[serde(default)]
+    pintomind: Option<PintomindConfig>,
     #[serde(default)]
     game: Option<GameConfig>,
 }
@@ -242,6 +245,26 @@ fn is_github_name(name: &str) -> bool {
 pub struct MeetConfig {
     /// The Favo Meet client's live file; `$XDG_RUNTIME_DIR/favo-meet/live.json` when unset.
     pub live_file: Option<PathBuf>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct PintomindConfig {
+    /// The main PinToMind checkout, whose `bin/env` manages slots and worktrees.
+    pub checkout: PathBuf,
+    /// Herdr space id the servers' tabs open in; the focused space when unset.
+    pub herdr_space: Option<String>,
+    pub systemd_run_bin: PathBuf,
+}
+
+impl Default for PintomindConfig {
+    fn default() -> Self {
+        Self {
+            checkout: PathBuf::new(),
+            herdr_space: None,
+            systemd_run_bin: PathBuf::from("systemd-run"),
+        }
+    }
 }
 
 pub const MAX_SLACK_CHANNELS: usize = 6;
@@ -409,6 +432,7 @@ impl Default for Config {
             slack: SlackConfig::default(),
             github: GithubConfig::default(),
             meet: MeetConfig::default(),
+            pintomind: PintomindConfig::default(),
             game: GameConfig::default(),
             t3code: T3codeConfig::default(),
             herdr: HerdrConfig::default(),
@@ -498,6 +522,9 @@ impl Config {
             }
             if let Some(meet) = file.meet {
                 config.meet = meet;
+            }
+            if let Some(pintomind) = file.pintomind {
+                config.pintomind = pintomind;
             }
             if let Some(game) = file.game {
                 config.game = game;
@@ -631,6 +658,20 @@ impl Config {
             .is_some_and(|user| !is_github_name(user))
         {
             anyhow::bail!("github.user must be a GitHub login");
+        }
+        if self.dashboards.contains(&DashboardKind::Pintomind)
+            && !self.pintomind.checkout.is_absolute()
+        {
+            anyhow::bail!(
+                "the pintomind dashboard needs [pintomind] checkout = \"/path/to/pintomind\""
+            );
+        }
+        if self.pintomind.herdr_space.as_deref().is_some_and(|space| {
+            space.is_empty()
+                || space.len() > 64
+                || !space.bytes().all(|byte| byte.is_ascii_alphanumeric())
+        }) {
+            anyhow::bail!("pintomind.herdr_space must be a Herdr space id");
         }
         if !is_game_url(&self.game.url) {
             anyhow::bail!("game.url must be an http:// or https:// URL");

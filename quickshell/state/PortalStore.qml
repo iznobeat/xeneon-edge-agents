@@ -41,6 +41,7 @@ QtObject {
     property var slack: ({"available": false})
     property var github: ({"available": false})
     property var meet: ({"available": false, "meetings": []})
+    property var pintomind: ({"available": false, "slots": [], "worktrees": [], "busy": "", "last": null})
     property var health: ({})
     property var voice: ({
         "available": false,
@@ -128,6 +129,7 @@ QtObject {
         slack = {"available": false}
         github = {"available": false}
         meet = {"available": false, "meetings": []}
+        pintomind = {"available": false, "slots": [], "worktrees": [], "busy": "", "last": null}
         health = {}
         voice = {
             "available": false,
@@ -326,7 +328,7 @@ QtObject {
     }
 
     function normalizeDashboards(value) {
-        var known = ["agents", "spotify", "basecamp", "slack", "github", "meet", "game"]
+        var known = ["agents", "spotify", "basecamp", "slack", "github", "meet", "pintomind", "game"]
         var result = []
         if (Array.isArray(value)) {
             for (var index = 0; index < value.length; index += 1) {
@@ -572,6 +574,68 @@ QtObject {
             "available": true,
             "channels": channels,
             "notifications": notifications
+        }
+    }
+
+    // Worktrees carry no paths; the daemon maps names back to its own sample.
+    function normalizePintomind(value) {
+        var empty = {"available": false, "slots": [], "worktrees": [], "busy": "", "last": null}
+        if (value === null || typeof value !== "object" || value.available !== true)
+            return empty
+        function name(text) {
+            var result = safeString(text, "", 64)
+            return /^[A-Za-z0-9_][A-Za-z0-9._-]{0,63}$/.test(result) ? result : ""
+        }
+        var slots = []
+        var sourceSlots = Array.isArray(value.slots) ? value.slots : []
+        for (var s = 0; s < sourceSlots.length && slots.length < 6; s += 1) {
+            var slot = sourceSlots[s] || {}
+            var slotName = name(slot.slot)
+            if (slotName === "")
+                continue
+            var state = safeString(slot.state, "other", 16)
+            slots.push({
+                "slot": slotName,
+                "port": Math.max(0, Math.floor(finiteNumber(slot.port, 0))),
+                "host": safeString(slot.host, "", 120),
+                "state": ["free", "checkout", "other"].indexOf(state) === -1 ? "other" : state,
+                "worktree": name(slot.worktree),
+                "branch": safeString(slot.branch, "", 120),
+                "devices": slot.devices === true,
+                "tailscale": slot.tailscale === true
+            })
+        }
+        var worktrees = []
+        var sourceWorktrees = Array.isArray(value.worktrees) ? value.worktrees : []
+        for (var w = 0; w < sourceWorktrees.length && worktrees.length < 24; w += 1) {
+            var worktree = sourceWorktrees[w] || {}
+            var worktreeName = name(worktree.name)
+            if (worktreeName === "")
+                continue
+            worktrees.push({
+                "name": worktreeName,
+                "branch": safeString(worktree.branch, "", 120),
+                "slot": name(worktree.slot),
+                "main": worktree.main === true
+            })
+        }
+        var last = null
+        if (value.last !== null && typeof value.last === "object") {
+            last = {
+                "ok": value.last.ok === true,
+                "message": safeString(value.last.message, "", 160),
+                "at": Math.max(0, Math.floor(finiteNumber(value.last.at, 0)))
+            }
+        }
+        return {
+            "available": true,
+            "slots": slots,
+            "worktrees": worktrees,
+            "test_devices": value.test_devices === true,
+            "tailscale_host": safeString(value.tailscale_host, "", 120),
+            "busy": safeString(value.busy, "", 120),
+            "busy_since": Math.max(0, Math.floor(finiteNumber(value.busy_since, 0))),
+            "last": last
         }
     }
 
@@ -1129,6 +1193,7 @@ QtObject {
         slack = normalizeSlack(snapshot.slack)
         github = normalizeGithub(snapshot.github)
         meet = normalizeMeet(snapshot.meet)
+        pintomind = normalizePintomind(snapshot.pintomind)
         var nextSignature = semanticSignature(
             nextConnection,
             nextAgents,

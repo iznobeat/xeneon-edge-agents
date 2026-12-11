@@ -30,6 +30,10 @@
         "slack_open",
         "github_open",
         "meet_open",
+        "pintomind_up",
+        "pintomind_down",
+        "pintomind_devices",
+        "pintomind_tailscale",
         "game_show",
         "voice_start",
         "voice_stop",
@@ -51,7 +55,7 @@
         "switchable": { "type": "boolean" }
       }
     },
-    "dashboard": { "enum": ["agents", "spotify", "basecamp", "slack", "github", "meet", "game"] },
+    "dashboard": { "enum": ["agents", "spotify", "basecamp", "slack", "github", "meet", "pintomind", "game"] },
     "githubId": { "type": "string", "pattern": "^[pn][0-9]{1,20}$" },
     "github": {
       "type": "object",
@@ -122,6 +126,65 @@
               "you_are_in": { "type": "boolean" }
             }
           }
+        }
+      }
+    },
+    "pintomindName": { "type": "string", "pattern": "^[A-Za-z0-9_][A-Za-z0-9._-]{0,63}$" },
+    "pintomindUp": { "type": "string", "pattern": "^[A-Za-z0-9_][A-Za-z0-9._-]{0,63}@[A-Za-z0-9_][A-Za-z0-9._-]{0,63}$" },
+    "pintomind": {
+      "type": "object",
+      "required": ["available"],
+      "properties": {
+        "available": { "type": "boolean" },
+        "slots": {
+          "type": "array",
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "required": ["slot", "port", "host", "state", "worktree", "branch", "devices", "tailscale"],
+            "properties": {
+              "slot": { "$ref": "#/$defs/pintomindName" },
+              "port": { "type": "integer", "minimum": 0, "maximum": 65535 },
+              "host": { "type": "string", "maxLength": 120 },
+              "state": { "enum": ["free", "checkout", "other"] },
+              "worktree": { "type": "string", "maxLength": 64 },
+              "branch": { "type": "string", "maxLength": 120 },
+              "devices": { "type": "boolean" },
+              "tailscale": { "type": "boolean" }
+            }
+          }
+        },
+        "worktrees": {
+          "type": "array",
+          "maxItems": 24,
+          "items": {
+            "type": "object",
+            "required": ["name", "branch", "slot", "main"],
+            "properties": {
+              "name": { "$ref": "#/$defs/pintomindName" },
+              "branch": { "type": "string", "maxLength": 120 },
+              "slot": { "type": "string", "maxLength": 64 },
+              "main": { "type": "boolean" }
+            }
+          }
+        },
+        "test_devices": { "type": "boolean" },
+        "tailscale_host": { "type": "string", "maxLength": 120 },
+        "busy": { "type": "string", "maxLength": 120 },
+        "busy_since": { "type": "integer", "minimum": 0 },
+        "last": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "required": ["ok", "message", "at"],
+              "properties": {
+                "ok": { "type": "boolean" },
+                "message": { "type": "string", "maxLength": 160 },
+                "at": { "type": "integer", "minimum": 0 }
+              }
+            }
+          ]
         }
       }
     },
@@ -579,6 +642,7 @@
         "slack": { "$ref": "#/$defs/slack" },
         "github": { "$ref": "#/$defs/github" },
         "meet": { "$ref": "#/$defs/meet" },
+        "pintomind": { "$ref": "#/$defs/pintomind" },
         "desktop_apps": {
           "type": "array",
           "maxItems": 4,
@@ -643,7 +707,9 @@
             { "$ref": "#/$defs/basecampId" },
             { "$ref": "#/$defs/slackId" },
             { "$ref": "#/$defs/githubId" },
-            { "$ref": "#/$defs/meetId" }
+            { "$ref": "#/$defs/meetId" },
+            { "$ref": "#/$defs/pintomindName" },
+            { "$ref": "#/$defs/pintomindUp" }
           ]
         }
       }

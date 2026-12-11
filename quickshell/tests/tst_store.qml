@@ -124,6 +124,37 @@ TestCase {
         compare(store.normalizeMeet({"available": false}).meetings.length, 0)
     }
 
+    function test_pintomindKeepsNamesNotPaths() {
+        var normalized = store.normalizePintomind({
+            "available": true,
+            "test_devices": true,
+            "slots": [
+                {"slot": "develop", "port": 3000, "host": "https://develop.infoskjermen.no",
+                 "state": "checkout", "worktree": "pintomind-develop", "branch": "develop",
+                 "devices": false, "tailscale": true},
+                {"slot": "../etc", "port": 1, "state": "free"},
+                {"slot": "main", "port": 3002, "state": "weird", "worktree": "a/b"}
+            ],
+            "worktrees": [
+                {"name": "pintomind-develop", "branch": "develop", "slot": "develop", "main": true},
+                {"name": "-rf", "branch": "x", "slot": ""},
+                {"name": "redpanda", "branch": "feature/redpanda", "slot": "nope/x"}
+            ],
+            "busy": "Starting redpanda in main",
+            "busy_since": 1700000000,
+            "last": {"ok": false, "message": "boom", "at": 1700000001}
+        })
+        compare(normalized.slots.length, 2)
+        compare(normalized.slots[1].state, "other")
+        compare(normalized.slots[1].worktree, "")
+        compare(normalized.worktrees.length, 2)
+        compare(normalized.worktrees[1].slot, "")
+        compare(normalized.test_devices, true)
+        compare(normalized.busy, "Starting redpanda in main")
+        compare(normalized.last.ok, false)
+        compare(store.normalizePintomind(null).available, false)
+    }
+
     function test_slackImagesAreBareCacheFileNamesOnly() {
         var normalized = store.normalizeSlack({
             "available": true,

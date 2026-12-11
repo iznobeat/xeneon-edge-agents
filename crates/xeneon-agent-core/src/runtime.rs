@@ -32,9 +32,11 @@ use crate::{
     model::{
         ActionKind, ActionResult, AgentActions, AgentBackend, AgentBackendSnapshot, AgentOrderMode,
         AgentOrderSnapshot, AgentStatus, ConnectionState, DashboardKind, DesktopAppView,
-        LyricsSnapshot, LyricsStatus, PortalCommand, PortalSnapshot, SCHEMA_VERSION, ServerMessage,
-        SessionState, SessionView, VoiceState, sort_agents,
+        LyricsSnapshot, LyricsStatus, PintomindResult, PintomindSnapshot, PortalCommand,
+        PortalSnapshot, SCHEMA_VERSION, ServerMessage, SessionState, SessionView, VoiceState,
+        sort_agents,
     },
+    pintomind::{PintomindClient, PintomindOperation},
     protocol::{command_capability_matches, validate_command},
     slack::{SlackClient, is_slack_link},
     spotify::{SpotifyClient, spotify_changed},
@@ -51,6 +53,8 @@ const SLACK_REFRESH: Duration = Duration::from_secs(30);
 const GITHUB_REFRESH: Duration = Duration::from_secs(120);
 // A local file written by the Favo Meet client, so reading it often is cheap.
 const MEET_REFRESH: Duration = Duration::from_secs(2);
+// `bin/env status` only checks which ports listen, so it is cheap.
+const PINTOMIND_REFRESH: Duration = Duration::from_secs(3);
 // How soon a track change starts a lyrics lookup, and how long a failed one
 // waits before it is tried again.
 const LYRICS_POLL: Duration = Duration::from_millis(500);
@@ -162,6 +166,8 @@ struct RuntimeState {
     github_urls: HashMap<String, String>,
     /// `favomeet://join` links of published meetings by id.
     meet_urls: HashMap<String, String>,
+    /// Checkout paths of published PinToMind worktrees by name.
+    pintomind_paths: HashMap<String, PathBuf>,
     t3code_sequence: Option<u64>,
     targets: HashMap<String, AgentTarget>,
     observed: HashMap<String, ObservedAgent>,
@@ -197,6 +203,7 @@ pub struct DaemonRuntime {
     slack: SlackClient,
     github: GithubClient,
     meet: MeetClient,
+    pintomind: PintomindClient,
     voice: Arc<Mutex<VoiceController>>,
     order_operation: Arc<Mutex<()>>,
     updates: watch::Sender<String>,
@@ -252,6 +259,7 @@ impl DaemonRuntime {
         let slack = SlackClient::new(config.slack.clone());
         let github = GithubClient::new(config.github.clone());
         let meet = MeetClient::new(config.meet.clone());
+        let pintomind = PintomindClient::new(config.pintomind.clone());
         Ok((
             Self {
                 herdr: herdr_client(&config),
@@ -267,6 +275,7 @@ impl DaemonRuntime {
                     slack_urls: HashMap::new(),
                     github_urls: HashMap::new(),
                     meet_urls: HashMap::new(),
+                    pintomind_paths: HashMap::new(),
                     t3code_sequence: None,
                     targets: HashMap::new(),
                     observed: HashMap::new(),
@@ -281,6 +290,7 @@ impl DaemonRuntime {
                 slack,
                 github,
                 meet,
+                pintomind,
                 voice: Arc::new(Mutex::new(voice)),
                 order_operation: Arc::new(Mutex::new(())),
                 updates,
@@ -438,6 +448,9 @@ impl DaemonRuntime {
                 let changed = state.snapshot.meet != sample.snapshot;
                 state.snapshot.meet = sample.snapshot;
                 changed
+            }),
+            self.dashboard_loop(DashboardKind::Pintomind, PINTOMIND_REFRESH, || async {
+                self.refresh_pintomind().await
             }),
             self.lyrics_loop(),
         );
@@ -1085,6 +1098,16 @@ impl DaemonRuntime {
             };
         }
 
+        if matches!(
+            command.action,
+            ActionKind::PintomindUp
+                | ActionKind::PintomindDown
+                | ActionKind::PintomindDevices
+                | ActionKind::PintomindTailscale
+        ) {
+            return self.process_pintomind_command(&command).await;
+        }
+
         if command.action == ActionKind::MeetOpen {
             let url = {
                 let state = self.state.read().await;
@@ -1334,6 +1357,10 @@ impl DaemonRuntime {
             | ActionKind::SlackOpen
             | ActionKind::GithubOpen
             | ActionKind::MeetOpen
+            | ActionKind::PintomindUp
+            | ActionKind::PintomindDown
+            | ActionKind::PintomindDevices
+            | ActionKind::PintomindTailscale
             | ActionKind::GameShow
             | ActionKind::VoiceStart
             | ActionKind::VoiceStop
@@ -1418,6 +1445,156 @@ impl DaemonRuntime {
             );
         }
         action_ok(&command.request_id, "action_completed")
+    }
+
+    /// Resamples `bin/env status`, keeping the running operation and the
+    /// last result, which only the daemon knows.
+    async fn refresh_pintomind(&self) -> bool {
+        let sample = self.pintomind.sample().await;
+        let mut state = self.state.write().await;
+        state.pintomind_paths = sample.paths;
+        let previous = &state.snapshot.pintomind;
+        let next = PintomindSnapshot {
+            busy: previous.busy.clone(),
+            busy_since: previous.busy_since,
+            last: previous.last.clone(),
+            ..sample.snapshot
+        };
+        let changed = state.snapshot.pintomind != next;
+        state.snapshot.pintomind = next;
+        changed
+    }
+
+    /// Starts one `bin/env` operation in the background, at most one at a
+    /// time; the snapshot's `busy` and `last` report its progress and result.
+    async fn process_pintomind_command(&self, command: &PortalCommand) -> ActionResult {
+        if !self.config.dashboards.contains(&DashboardKind::Pintomind) {
+            return action_error(
+                &command.request_id,
+                "target_unavailable",
+                "the PinToMind dashboard is not enabled",
+            );
+        }
+        let item = command.item_id.as_deref().unwrap_or_default();
+        let (operations, label) = {
+            let mut state = self.state.write().await;
+            if !state.snapshot.pintomind.busy.is_empty() {
+                return action_error(
+                    &command.request_id,
+                    "busy",
+                    "another bin/env operation is still running",
+                );
+            }
+            let snapshot = &state.snapshot.pintomind;
+            let has_slot = |slot: &str| snapshot.slots.iter().any(|known| known.slot == slot);
+            let resolved = match command.action {
+                ActionKind::PintomindUp => item.split_once('@').and_then(|(name, slot)| {
+                    let path = state.pintomind_paths.get(name)?.clone();
+                    let running = snapshot
+                        .worktrees
+                        .iter()
+                        .find(|worktree| worktree.name == name)?
+                        .slot
+                        .clone();
+                    if !has_slot(slot) || running == slot {
+                        return None;
+                    }
+                    let mut operations = Vec::new();
+                    let label = if running.is_empty() {
+                        format!("Starting {name} in {slot}")
+                    } else {
+                        operations.push(PintomindOperation::Down { path: path.clone() });
+                        format!("Moving {name} from {running} to {slot}")
+                    };
+                    operations.push(PintomindOperation::Up {
+                        path,
+                        slot: slot.to_owned(),
+                    });
+                    Some((operations, label))
+                }),
+                ActionKind::PintomindDown => {
+                    let running = snapshot
+                        .worktrees
+                        .iter()
+                        .any(|worktree| worktree.name == item && !worktree.slot.is_empty());
+                    state
+                        .pintomind_paths
+                        .get(item)
+                        .filter(|_| running)
+                        .map(|path| {
+                            (
+                                vec![PintomindOperation::Down { path: path.clone() }],
+                                format!("Stopping {item}"),
+                            )
+                        })
+                }
+                ActionKind::PintomindDevices => has_slot(item).then(|| {
+                    (
+                        vec![PintomindOperation::Devices {
+                            slot: item.to_owned(),
+                        }],
+                        format!("Sending the test devices to {item}"),
+                    )
+                }),
+                ActionKind::PintomindTailscale => has_slot(item).then(|| {
+                    (
+                        vec![PintomindOperation::Tailscale {
+                            slot: item.to_owned(),
+                        }],
+                        format!("Routing Tailscale to {item}"),
+                    )
+                }),
+                _ => None,
+            };
+            let Some((operations, label)) = resolved else {
+                return action_error(
+                    &command.request_id,
+                    "target_unavailable",
+                    "that worktree or slot is no longer on the dashboard",
+                );
+            };
+            state.snapshot.pintomind.busy = label.clone();
+            state.snapshot.pintomind.busy_since = now_ms() / 1000;
+            state.snapshot.generated_at_ms = now_ms();
+            (operations, label)
+        };
+        self.publish().await;
+
+        let runtime = self.clone();
+        tokio::spawn(async move {
+            let mut result = (true, String::new());
+            for operation in &operations {
+                result = runtime.pintomind.run(operation).await;
+                if !result.0 {
+                    break;
+                }
+            }
+            let (ok, output) = result;
+            if !ok {
+                tracing::warn!(%label, %output, "bin/env operation failed");
+            }
+            let message = if ok {
+                format!("{label}: done")
+            } else if output.is_empty() {
+                format!("{label}: failed")
+            } else {
+                output
+            };
+            {
+                let mut state = runtime.state.write().await;
+                state.snapshot.pintomind.busy.clear();
+                state.snapshot.pintomind.busy_since = 0;
+                state.snapshot.pintomind.last = Some(PintomindResult {
+                    ok,
+                    message,
+                    at: now_ms() / 1000,
+                });
+            }
+            runtime.refresh_pintomind().await;
+            runtime.state.write().await.snapshot.generated_at_ms = now_ms();
+            runtime.publish().await;
+        });
+        action_ok(&command.request_id, "pintomind_started")
     }
 
     async fn process_agent_order_command(&self, command: &PortalCommand) -> ActionResult {
